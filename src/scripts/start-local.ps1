@@ -3,7 +3,8 @@
   [switch]$NoBrowser
 )
 
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $Listener = New-Object System.Net.HttpListener
 $LocalPrefix = "http://localhost:$Port/"
 

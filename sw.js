@@ -1,21 +1,21 @@
-const CACHE_NAME = 'groveday-cache-v4';
+const CACHE_NAME = 'groveday-cache-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icons/icon.svg',
-  './icons/apple-touch-icon.png',
-  './icons/icon-512.png',
-  './css/style.css',
-  './js/models.js',
-  './js/storage.js',
-  './js/sync-gist.js',
-  './js/audio.js',
-  './js/forest-layout.js',
-  './js/forest-canvas.js',
-  './js/timer.js',
-  './js/stats.js',
-  './js/app.js'
+  './assets/icons/icon.svg',
+  './assets/icons/apple-touch-icon.png',
+  './assets/icons/icon-512.png',
+  './src/css/style.css',
+  './src/js/models.js',
+  './src/js/storage.js',
+  './src/js/sync-gist.js',
+  './src/js/audio.js',
+  './src/js/forest-layout.js',
+  './src/js/forest-canvas.js',
+  './src/js/timer.js',
+  './src/js/stats.js',
+  './src/js/app.js'
 ];
 
 self.addEventListener('install', (event) => {

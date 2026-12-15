@@ -1,23 +1,45 @@
-# 森屿（GroveDay）· 个人习惯养成无尽森林
+# 森屿（GroveDay）· 个人习惯养成 2.5D 无尽森林
 
 一款**零成本、零依赖、支持个人私有 GitHub Gist 多设备同步**的 2.5D 无尽成长森林习惯养成 PWA 小程序。
 
-## 如何立刻打开使用
+* **在线访问地址（GitHub Pages）**：https://rootsign1.github.io/groveday/
+* **交接与接手文档**：[HANDOFF.md](HANDOFF.md) · [AGENTS.md](AGENTS.md) · [完整设计蓝图](work/design/design_plan.md)
 
-1. **电脑端快速打开**：直接双击文件夹里的 `index.html`，或双击 `start-local.bat` 启动本地服务（调用 Windows 自带 .NET，无需安装 Node/Python）。
-2. **手机 + 电脑随时打开（完全零成本）**：
-   - 将整个 `CasualWork` 文件夹拖拽上传到免费的静态托管平台：[Netlify Drop](https://app.netlify.com/drop) 或 [Cloudflare Pages](https://pages.cloudflare.com/)，生成你的专属 HTTPS 网址。
-   - 在手机浏览器（Safari / Chrome / Edge）打开这个网址，选择 **「添加到主屏幕」**，即可像原生 App 一样全屏离线使用。
+---
 
-## 如何开启手机 & 电脑自动同步（零成本 · 私有高安全）
+## 目录结构与工作台规则映射
 
-1. 打开「森屿」右侧/底部 **「习惯与备份」→「多设备私有云同步」**。
-2. 展开里面的 **「如何免费获取 GitHub 同步密钥」**，点击一键链接生成一个**仅勾选 `gist` 权限**的个人密钥（`ghp_...`）。
-3. 将密钥粘贴进电脑端并点 **「连接并开启自动云同步」**（可按需填一个「本机端到端加密暗号」，勾选后会在本机用 AES-256-GCM 加密后再上传）。
-4. 在手机浏览器打开同一网址，粘贴**同一个密钥**（及同一暗号），系统会自动发现你账号里的同一片森林，从此电脑和手机每次打卡自动互通，断网也能离线本地记录！
+本项目遵循工作台 `PROJECT_LAYOUT.md` 归置规范，同时满足 GitHub Pages 与 PWA 的根目录入口要求：
 
-## 数据隐私保障
+| 相对路径 | 对应规范用途 | 说明 |
+|---|---|---|
+| `index.html`、`manifest.json`、`sw.js` | 工具要求的根目录入口配置 | GitHub Pages 默认主页、PWA 应用清单与全站作用域 Service Worker |
+| `AGENTS.md`、`HANDOFF.md`、`README.md` | 项目根目录规范文档 | 工作台接手规则、阶段交接说明与项目总览 |
+| `src/css/style.css` | `src/` 可维护源码 | 森系昼夜主题变量、桌面左右分栏与手机上下分栏样式 |
+| `src/js/` | `src/` 可维护源码 | 全部模块化前端逻辑（`models.js`、`storage.js`、`sync-gist.js`、`audio.js`、`forest-layout.js`、`forest-canvas.js`、`timer.js`、`stats.js`、`app.js`） |
+| `src/scripts/` | `src/` 工具与启动脚本 | Windows 零依赖本地静态服务启动器（`start-local.ps1`、`start-local.bat`） |
+| `assets/icons/` | `assets/` 自制复用图形资源 | PWA 矢量图标 `icon.svg`、iOS 主屏图标 `apple-touch-icon.png`（180×180）、高清图标 `icon-512.png` |
+| `work/design/` | `work/` 设计归档文档 | `design_plan.md`（产品决策、数据模型与森林视觉规格） |
+| `results/` | `results/` 验证报告与证据 | `verification_summary.md`（桌面端、手机端与多设备同步实测记录） |
 
-* 你的个人密钥和加密暗号**只保存在本机浏览器**，绝不会上传到 Gist 或任何第三方服务器。
-* 森林记录保存在你个人 GitHub 账号的 **私有（Secret）Gist** 中；如填写加密暗号，上传内容为端到端密文。
-* 随时支持离线导出/导入 JSON 完整备份，也随时可一键断开云同步退回纯本地模式。
+---
+
+## 使用方式
+
+1. **直接在线使用（推荐，电脑 & 手机互通）**：
+   - 打开 https://rootsign1.github.io/groveday/ 即可使用。
+   - **iOS 添加到主屏幕**：用 Safari 打开上述网址 → 点底部中间「分享」→「添加到主屏幕」→「添加」，即可以独立全屏图标打开。
+2. **本地离线运行**：
+   - 双击根目录 `index.html` 可直接在浏览器打开；
+   - 或双击 `src/scripts/start-local.bat`（调用 Windows 自带 .NET 启动本地 HTTP 服务，零额外依赖）访问 `http://localhost:8765/`。
+3. **多设备私有云同步（GitHub 私有 Gist）**：
+   - 进入右侧/底部 **「习惯与备份」→「多设备私有云同步」**，按内置 1 分钟向导生成**仅勾选 `gist` 权限**的个人密钥粘贴连接（可选填写本机 AES-256-GCM 端到端加密暗号）。
+   - 在手机和电脑填写同一密钥（与同一暗号）后，系统自动发现同一份私有 Gist 并双向合并，断网也能先本地打卡。
+
+---
+
+## 隐私与数据安全
+
+* 本公开仓库仅存放空白程序前端代码，**不包含任何个人打卡数据、密钥或暗号**。
+* 个人密钥与加密暗号仅保存在用户本机浏览器，每次同步直连 GitHub 官方接口 `https://api.github.com`，数据存放在用户个人账号下的私有（Secret）Gist 中。
+* 随时支持本地 JSON 导出 / 合并导入 / 覆盖导入备份，也可一键断开同步退回纯本地模式。
