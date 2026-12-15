@@ -1,0 +1,18 @@
+{
+  "name": "森屿 · GroveDay 个人习惯森林",
+  "short_name": "森屿",
+  "description": "用一片会随日常好习惯生长的 2.5D 无尽森林，温柔陪伴阅读、运动、睡眠与平和心境。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#5f8564",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

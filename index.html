@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#5f8564" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="森屿" />
+  <title>森屿 · GroveDay — 个人习惯养成无尽森林</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body data-atmosphere="day">
+  <div id="appShell" class="app-shell">
+    <!-- Left / Top: 2.5D Endless Forest Stage -->
+    <section id="forestStage" class="forest-stage" aria-label="2.5D 无尽成长森林">
+      <canvas id="forestCanvas" class="forest-canvas"></canvas>
+
+      <!-- Top Floating HUD -->
+      <header class="stage-top-bar">
+        <div class="brand-pill">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">森屿</span>
+          <span class="brand-divider">·</span>
+          <span id="stageSummaryText" class="brand-summary">0 棵树</span>
+        </div>
+
+        <div class="stage-top-actions">
+          <button type="button" id="btnSyncStatusPill" class="sync-pill-btn hidden" title="点击立即与云端同步" aria-label="云同步状态">
+            <span class="sync-dot"></span>
+            <span id="syncPillText">已同步</span>
+          </button>
+
+          <div class="atmosphere-group" role="group" aria-label="光影氛围切换">
+            <button type="button" class="atm-btn" data-atm="auto" title="跟随真实时间">自动</button>
+            <button type="button" class="atm-btn" data-atm="dawn" title="晨曦">晨</button>
+            <button type="button" class="atm-btn" data-atm="day" title="晴昼">昼</button>
+            <button type="button" class="atm-btn" data-atm="dusk" title="暖昏">昏</button>
+            <button type="button" class="atm-btn" data-atm="night" title="星夜">夜</button>
+          </div>
+
+          <button type="button" id="btnSoundToggle" class="icon-glass-btn" title="音效开关" aria-label="音效开关">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path class="sound-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+
+          <button type="button" id="btnFullscreenToggle" class="icon-glass-btn" title="全屏赏林" aria-label="切换全屏赏林">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Empty Forest Gentle Invitation -->
+      <div id="emptyForestBanner" class="empty-forest-banner hidden">
+        <p class="empty-forest-title">这片向阳林地正在等你</p>
+        <p class="empty-forest-sub">在右侧完成今天的第一件小事，就能种下属于你的第一棵树</p>
+        <button type="button" id="btnLoadDemoFromStage" class="btn-soft-link">或者先预览 14 天示例森林（随时可清空）</button>
+      </div>
+
+      <!-- Hover Mini Tooltip (Desktop) -->
+      <div id="forestTooltip" class="forest-tooltip hidden" role="status"></div>
+
+      <!-- Wooden Wish-Tag / Tree Paper Journal Card -->
+      <aside id="treeDetailCard" class="journal-card hidden" aria-live="polite">
+        <div class="journal-card-pin" aria-hidden="true"></div>
+        <div class="journal-card-head">
+          <div class="journal-title-wrap">
+            <span id="detailSpeciesDot" class="species-dot"></span>
+            <div>
+              <h3 id="detailTitle" class="journal-title">阅读 · 银杏</h3>
+              <p id="detailDate" class="journal-date">2026年12月14日 周一</p>
+            </div>
+          </div>
+          <button type="button" id="btnCloseDetail" class="btn-close-x" aria-label="关闭详情">&times;</button>
+        </div>
+
+        <div class="journal-metrics">
+          <span id="detailMetricPill" class="metric-pill">45 分钟</span>
+          <span id="detailTierPill" class="tier-pill">枝繁叶茂</span>
+        </div>
+
+        <div id="detailNoteWrap" class="journal-note-box hidden">
+          <div class="journal-note-label">枝头祈愿木牌</div>
+          <p id="detailNoteText" class="journal-note-text"></p>
+        </div>
+
+        <div class="journal-card-actions">
+          <button type="button" id="btnEditFromDetail" class="btn-secondary-sm">编辑 / 写小记</button>
+          <button type="button" id="btnFocusDayFromDetail" class="btn-ghost-sm">看当天所有树</button>
+        </div>
+      </aside>
+
+      <!-- Memory Stroll Floating Bar (active only in Stroll Mode) -->
+      <div id="strollBar" class="stroll-bar hidden">
+        <button type="button" id="btnStrollPrev" class="stroll-nav-btn" aria-label="上一枚木牌">&larr; 上一篇</button>
+        <div class="stroll-center">
+          <span class="stroll-badge">时光漫步</span>
+          <span id="strollCounter" class="stroll-counter">1 / 1</span>
+        </div>
+        <button type="button" id="btnStrollNext" class="stroll-nav-btn" aria-label="下一枚木牌">下一篇 &rarr;</button>
+        <button type="button" id="btnStrollExit" class="stroll-exit-btn" title="退出时光漫步">&times;</button>
+      </div>
+
+      <!-- Bottom Floating Forest Exploration Dock -->
+      <div class="stage-bottom-dock">
+        <button type="button" id="btnLocateToday" class="dock-btn" title="定位到当前选中日期的树">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path></svg>
+          <span>定位当天</span>
+        </button>
+
+        <button type="button" id="btnStrollToggle" class="dock-btn" title="只高亮挂有祈愿木牌的树，漫步重温所有感悟">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"></path><path d="M7 6h10l-1 14H8L7 6z"></path><path d="M10 11h4m-4 4h3"></path></svg>
+          <span>时光漫步</span>
+          <span id="memoryCountBadge" class="dock-count">0</span>
+        </button>
+
+        <div class="dock-select-wrap" title="按月份高亮森林">
+          <select id="monthHighlightSelect" class="dock-select" aria-label="按月份高亮森林">
+            <option value="">全部月份</option>
+          </select>
+        </div>
+
+        <button type="button" id="btnFitForest" class="dock-btn" title="全景归位">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>全景</span>
+        </button>
+
+        <button type="button" id="btnExportPostcard" class="dock-btn" title="导出高清森林纪念明信片">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><polyline points="21 15 16 10 5 20"></polyline></svg>
+          <span>纪念图</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Right / Bottom: Split Workbench Panel -->
+    <aside id="workbenchPanel" class="workbench-panel" aria-label="习惯工作台">
+      <nav class="workbench-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="today" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"></path><path d="M12 12C12 7 7 4 3 5c0 5 3 8 9 7Z"></path><path d="M12 12c0-5 5-8 9-7 0 5-3 8-9 7Z"></path></svg>
+          <span>今日打卡</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="timer" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5"></path><path d="M9 2h6"></path></svg>
+          <span>专注计时</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="stats" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>成长回顾</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
+          <span>习惯与备份</span>
+        </button>
+      </nav>
+
+      <div class="workbench-body">
+        <!-- TAB 1: Daily Q&A Check-in -->
+        <section id="pane-today" class="tab-pane active" role="tabpanel">
+          <div class="date-nav-card">
+            <button type="button" id="btnPrevDay" class="date-arrow-btn" title="前一天" aria-label="前一天">&lsaquo;</button>
+            <div class="date-center-wrap">
+              <label class="date-picker-label" title="点击选择任意历史日期补签">
+                <span id="selectedDateLabel" class="date-main-text">今天 · 12月14日</span>
+                <input type="date" id="datePickerInput" class="date-native-input" aria-label="选择打卡日期" />
+              </label>
+              <div id="dayProgressSub" class="date-sub-text">今日已种下 0 棵树</div>
+            </div>
+            <button type="button" id="btnNextDay" class="date-arrow-btn" title="后一天" aria-label="后一天">&rsaquo;</button>
+          </div>
+
+          <div id="backfillBanner" class="backfill-banner hidden">
+            <span>正在查看历史日期，可自由补签或修改记录</span>
+            <button type="button" id="btnReturnToday" class="btn-link-sm">回到今天</button>
+          </div>
+
+          <div id="habitCardsList" class="habit-cards-list"></div>
+
+          <div class="today-footer-tip">
+            <p>写下随手小记后，这棵树的枝头会挂上一枚<strong>祈愿木牌</strong>，随时可在林间漫步重温。</p>
+          </div>
+        </section>
+
+        <!-- TAB 2: Optional Lightweight Focus Timer -->
+        <section id="pane-timer" class="tab-pane" role="tabpanel">
+          <div class="section-card timer-card">
+            <div class="timer-header-row">
+              <h2 class="section-title">轻量专注计时</h2>
+              <div class="segmented-sm" role="group">
+                <button type="button" class="seg-btn active" data-timer-mode="countdown">倒计时</button>
+                <button type="button" class="seg-btn" data-timer-mode="stopwatch">正计时</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label" for="timerHabitSelect">专注习惯</label>
+              <select id="timerHabitSelect" class="input-select"></select>
+            </div>
+
+            <div id="timerSubTagWrap" class="form-row hidden">
+              <span class="field-label">运动类型</span>
+              <div id="timerSubTagPills" class="pill-group"></div>
+            </div>
+
+            <div id="timerPresetRow" class="preset-row">
+              <button type="button" class="preset-chip active" data-mins="20">20 分钟</button>
+              <button type="button" class="preset-chip" data-mins="30">30 分钟</button>
+              <button type="button" class="preset-chip" data-mins="45">45 分钟</button>
+              <button type="button" class="preset-chip" data-mins="60">60 分钟</button>
+            </div>
+
+            <div class="timer-dial-wrap">
+              <svg class="timer-ring" viewBox="0 0 200 200">
+                <circle class="timer-ring-bg" cx="100" cy="100" r="84" />
+                <circle id="timerRingProgress" class="timer-ring-fg" cx="100" cy="100" r="84" />
+              </svg>
+              <div class="timer-dial-center">
+                <div id="timerDisplay" class="timer-display">20:00</div>
+                <div id="timerStatusText" class="timer-status">准备开始专注</div>
+              </div>
+            </div>
+
+            <div class="timer-controls">
+              <button type="button" id="btnTimerStartPause" class="btn-primary">开始专注</button>
+              <button type="button" id="btnTimerReset" class="btn-secondary">重置</button>
+            </div>
+
+            <div id="timerPlantBox" class="timer-plant-box hidden">
+              <p id="timerElapsedSummary" class="timer-elapsed-summary"></p>
+              <input type="text" id="timerNoteInput" class="input-text" placeholder="顺手记一句本次专注的感想（可选，挂上木牌）…" />
+              <button type="button" id="btnTimerPlantNow" class="btn-primary full-w">结束并将时长种进今日森林</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Growth Review & Heatmap -->
+        <section id="pane-stats" class="tab-pane" role="tabpanel">
+          <div class="stats-kpi-grid" id="statsKpiGrid"></div>
+
+          <div class="section-card">
+            <div class="calendar-header">
+              <button type="button" id="btnCalPrev" class="cal-nav-btn" aria-label="上个月">&lsaquo;</button>
+              <h3 id="calMonthTitle" class="section-title">2026年12月</h3>
+              <button type="button" id="btnCalNext" class="cal-nav-btn" aria-label="下个月">&rsaquo;</button>
+            </div>
+            <div class="cal-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div id="calendarHeatmapGrid" class="cal-grid"></div>
+            <div class="cal-legend">
+              <span>点击任意日期可直达补签或查看森林</span>
+              <span class="cal-legend-tag"><i class="mini-tag-dot"></i>含木牌小记</span>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="trend-header">
+              <h3 class="section-title">近 14 天趋势</h3>
+              <div class="segmented-sm" id="trendMetricSwitch">
+                <button type="button" class="seg-btn active" data-trend="reading">阅读</button>
+                <button type="button" class="seg-btn" data-trend="exercise">运动</button>
+                <button type="button" class="seg-btn" data-trend="sleep">睡眠</button>
+                <button type="button" class="seg-btn" data-trend="mindset">心态</button>
+              </div>
+            </div>
+            <div id="trendChartContainer" class="trend-chart-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Habit Management & Privacy Backup -->
+        <section id="pane-settings" class="tab-pane" role="tabpanel">
+          <div class="section-card">
+            <div class="section-head-row">
+              <h2 class="section-title">我的习惯项目</h2>
+              <button type="button" id="btnAddHabit" class="btn-primary-sm">+ 新增习惯</button>
+            </div>
+            <div id="manageHabitsList" class="manage-habits-list"></div>
+          </div>
+
+          <div class="section-card sync-card">
+            <div class="section-head-row" style="margin-bottom:8px">
+              <h2 class="section-title">多设备私有云同步</h2>
+              <span id="syncStateBadge" class="sync-badge badge-local">纯本地模式</span>
+            </div>
+            <p class="privacy-note" style="margin-top:0">
+              零成本、免建服务器：把森林加密或私密同步到你<strong>自己的私有 GitHub Gist</strong>，电脑和手机打开同一网址即可自动互通，断网也能先本地打卡。
+            </p>
+
+            <details class="sync-guide-details">
+              <summary>如何免费获取 GitHub 同步密钥？（约 1 分钟）</summary>
+              <ol class="sync-guide-steps">
+                <li>登录你的免费 GitHub 账号（没有可前往 github.com 免费注册）。</li>
+                <li>点击直达链接：<a href="https://github.com/settings/tokens/new?description=GroveDay%20%E6%A3%AE%E5%B1%BF&scopes=gist" target="_blank" rel="noopener noreferrer">一键打开 GitHub 创建密钥页</a>（已自动只勾选 <code>gist</code> 权限）。</li>
+                <li>将 <strong>Expiration</strong> 设为 <code>No expiration</code>，滑到底部点绿色 <strong>Generate token</strong>，复制 <code>ghp_</code> 开头的密钥粘贴到下方即可。</li>
+                <li>在手机浏览器打开同一网址并粘贴<strong>同一个密钥</strong>，系统会自动找到你的同一片森林。</li>
+              </ol>
+            </details>
+
+            <div id="syncDisconnectedBox" class="sync-form-box">
+              <div class="form-row">
+                <label class="field-label" for="syncTokenInput">GitHub 同步密钥（仅需 gist 权限）</label>
+                <div class="input-with-eye">
+                  <input type="password" id="syncTokenInput" class="input-text" autocomplete="off" placeholder="粘贴 ghp_... 开头的个人密钥（仅存在本机）" />
+                  <button type="button" id="btnToggleTokenVis" class="eye-btn" title="显示/隐藏密钥">显示</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="field-label" for="syncPassphraseInput">本机端到端加密暗号（可选，留空仍存在私有 Gist 中）</label>
+                <input type="password" id="syncPassphraseInput" class="input-text" autocomplete="off" placeholder="可选：本机 AES-256 加密后再上传（多设备需一致）" />
+              </div>
+              <button type="button" id="btnConnectSync" class="btn-primary full-w">连接并开启自动云同步</button>
+            </div>
+
+            <div id="syncConnectedBox" class="sync-connected-box hidden">
+              <div class="sync-meta-line" id="syncConnectedMeta">已连接私有 Gist</div>
+              <div class="sync-meta-sub" id="syncLastTimeText">上次同步：刚刚</div>
+              <div class="backup-actions" style="margin-top:10px">
+                <button type="button" id="btnSyncNow" class="btn-primary">立即同步</button>
+                <a id="linkViewGist" class="btn-secondary" href="#" target="_blank" rel="noopener noreferrer">查看私有 Gist</a>
+                <button type="button" id="btnDisconnectSync" class="btn-ghost">断开同步</button>
+              </div>
+            </div>
+
+            <div id="syncErrorBox" class="sync-error-box hidden" role="alert"></div>
+          </div>
+
+          <div class="section-card">
+            <h2 class="section-title">本地手动备份（JSON）</h2>
+            <p class="privacy-note">
+              无论是否开启云同步，所有记录都会优先保存在本地浏览器中。你随时可以导出 JSON 文件留作离线归档或手动迁移。
+            </p>
+            <div class="backup-actions">
+              <button type="button" id="btnExportJson" class="btn-secondary">导出 JSON 备份</button>
+              <label class="btn-secondary file-btn">
+                导入备份（合并）
+                <input type="file" id="inputImportMerge" accept=".json,application/json" hidden />
+              </label>
+              <label class="btn-ghost file-btn">
+                导入备份（覆盖）
+                <input type="file" id="inputImportReplace" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <div class="sync-status-row">
+              <span class="status-dot-green"></span>
+              <span id="storageEngineLabel">本地引擎已就绪</span>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h2 class="section-title">示例预览与数据维护</h2>
+            <div class="maintenance-actions">
+              <button type="button" id="btnLoadDemo" class="btn-secondary">载入 14 天示例森林（体验效果）</button>
+              <button type="button" id="btnClearEntries" class="btn-danger-ghost">清空所有树木记录</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Habit Create / Edit Modal -->
+  <div id="habitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="habitModalTitle" class="modal-title">新增习惯</h3>
+        <button type="button" id="btnCloseHabitModal" class="btn-close-x" aria-label="关闭">&times;</button>
+      </div>
+      <form id="habitForm" class="habit-form">
+        <input type="hidden" id="hfId" />
+        <div class="form-row">
+          <label class="field-label" for="hfName">习惯名称</label>
+          <input type="text" id="hfName" class="input-text" required maxlength="20" placeholder="例如：冥想、练字、早起喝水" />
+        </div>
+        <div class="form-row">
+          <label class="field-label" for="hfQuestion">每日温柔提问文案</label>
+          <input type="text" id="hfQuestion" class="input-text" required maxlength="60" placeholder="例如：今天静心冥想 15 分钟了吗？" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="field-label" for="hfMetricType">记录类型</label>
+            <select id="hfMetricType" class="input-select">
+              <option value="duration">时长类（随时长长高）</option>
+              <option value="rating">心境/程度评分（1~5档）</option>
+              <option value="boolean">简单是非类（达标成树）</option>
+            </select>
+          </div>
+          <div class="form-row" id="hfUnitRow">
+            <label class="field-label" for="hfUnit">时长单位</label>
+            <select id="hfUnit" class="input-select">
+              <option value="分钟">分钟</option>
+              <option value="小时">小时</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row" id="hfThresholdRow">
+          <label class="field-label" for="hfThreshold">达标门槛值（未满门槛将长出小嫩芽）</label>
+          <input type="number" id="hfThreshold" class="input-text" min="1" max="300" step="0.5" value="20" />
+        </div>
+        <div class="form-row">
+          <span class="field-label">选择专属树种</span>
+          <div id="hfSpeciesGrid" class="species-picker-grid"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnCancelHabitModal" class="btn-secondary">取消</button>
+          <button type="submit" class="btn-primary">保存习惯</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Zero-build modular scripts (works on both file:// and http(s)://) -->
+  <script defer src="./js/models.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/sync-gist.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/forest-layout.js"></script>
+  <script defer src="./js/forest-canvas.js"></script>
+  <script defer src="./js/timer.js"></script>
+  <script defer src="./js/stats.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
