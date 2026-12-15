@@ -248,8 +248,7 @@
   const DEFAULT_SETTINGS = {
     appName: '森屿',
     timeAtmosphere: 'auto', // 'auto' | 'dawn' | 'day' | 'dusk' | 'night'
-    soundEnabled: true,
-    isDemoLoaded: false
+    soundEnabled: true
   };
 
   function resolveEffectiveSpecies(habit, subTagId) {
@@ -358,111 +357,6 @@
     };
   }
 
-  function generateSampleEntries(habits) {
-    const byId = {};
-    habits.forEach((h) => { byId[h.id] = h; });
-    const reading = byId.reading || DEFAULT_HABITS[0];
-    const exercise = byId.exercise || DEFAULT_HABITS[1];
-    const sleep = byId.sleep || DEFAULT_HABITS[2];
-    const mindset = byId.mindset || DEFAULT_HABITS[3];
-
-    const today = todayStr();
-    const plan = [
-      { d: -13, items: [
-        { h: reading, status: 'completed', value: 25, note: '翻开《瓦尔登湖》，决定给每天留出一段不被打扰的安静时间。' },
-        { h: exercise, status: 'completed', value: 25, subTag: 'cardio', note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -12, items: [
-        { h: reading, status: 'completed', value: 40, note: '' },
-        { h: sleep, status: 'sprout', value: 6.5, note: '睡前多刷了会手机，明天早点放下屏幕。' },
-        { h: mindset, status: 'completed', value: 3, note: '' }
-      ]},
-      { d: -11, items: [
-        { h: reading, status: 'completed', value: 30, note: '' },
-        { h: exercise, status: 'completed', value: 45, subTag: 'strength', note: '完成全身核心与哑铃训练，流完汗整个人都松弛下来。' },
-        { h: sleep, status: 'completed', value: 8.5, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -10, items: [
-        { h: reading, status: 'sprout', value: 10, note: '' },
-        { h: exercise, status: 'completed', value: 30, subTag: 'cardio', note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'sprout', value: 2, note: '下午工作节奏有点急，深呼吸了十分钟，提醒自己不必事事完美。' }
-      ]},
-      { d: -9, items: [
-        { h: reading, status: 'completed', value: 55, note: '' },
-        { h: exercise, status: 'completed', value: 50, subTag: 'mixed', note: '' },
-        { h: sleep, status: 'completed', value: 8.5, note: '' },
-        { h: mindset, status: 'completed', value: 5, note: '晚饭后散步看见柔和晚霞，原来平静并不遥远，就在当下这一步。' }
-      ]},
-      { d: -8, items: [
-        { h: reading, status: 'completed', value: 20, note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -7, items: [
-        { h: reading, status: 'completed', value: 75, note: '周末午后泡了一壶茶，一口气读完三章，金黄银杏一定会很高吧。' },
-        { h: exercise, status: 'completed', value: 60, subTag: 'cardio', note: '' },
-        { h: sleep, status: 'completed', value: 9, note: '' },
-        { h: mindset, status: 'completed', value: 5, note: '' }
-      ]},
-      { d: -6, items: [
-        { h: reading, status: 'completed', value: 30, note: '' },
-        { h: exercise, status: 'completed', value: 35, subTag: 'strength', note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -5, items: [
-        { h: reading, status: 'completed', value: 45, note: '' },
-        { h: exercise, status: 'sprout', value: 12, note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 3, note: '' }
-      ]},
-      { d: -4, items: [
-        { h: reading, status: 'completed', value: 25, note: '' },
-        { h: exercise, status: 'completed', value: 40, subTag: 'mixed', note: '慢跑加拉伸，膝盖和肩膀都很轻快。' },
-        { h: sleep, status: 'completed', value: 8.5, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -3, items: [
-        { h: reading, status: 'completed', value: 60, note: '' },
-        { h: exercise, status: 'completed', value: 30, subTag: 'cardio', note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 5, note: '睡前没有焦虑明天的待办，把思绪轻轻放下，内心像湖面一样清亮。' }
-      ]},
-      { d: -2, items: [
-        { h: reading, status: 'completed', value: 35, note: '' },
-        { h: exercise, status: 'completed', value: 50, subTag: 'strength', note: '' },
-        { h: sleep, status: 'completed', value: 8, note: '' },
-        { h: mindset, status: 'completed', value: 4, note: '' }
-      ]},
-      { d: -1, items: [
-        { h: reading, status: 'completed', value: 50, note: '读到一句很喜欢的话：种一棵树最好的时间是十年前，其次是现在。' },
-        { h: exercise, status: 'completed', value: 35, subTag: 'cardio', note: '' },
-        { h: sleep, status: 'completed', value: 8.5, note: '' },
-        { h: mindset, status: 'completed', value: 5, note: '' }
-      ]}
-    ];
-
-    const results = [];
-    plan.forEach((day) => {
-      const date = shiftDate(today, day.d);
-      day.items.forEach((it) => {
-        results.push(createEntry({
-          date,
-          habit: it.h,
-          status: it.status,
-          value: it.value,
-          subTag: it.subTag || null,
-          note: it.note || ''
-        }));
-      });
-    });
-    return results;
-  }
-
   function resolveAtmosphere(pref) {
     if (pref && pref !== 'auto') return pref;
     const h = new Date().getHours();
@@ -491,7 +385,6 @@
     getGrowthTierLabel,
     formatEntryMetric,
     createEntry,
-    generateSampleEntries,
     resolveAtmosphere
   };
 })();

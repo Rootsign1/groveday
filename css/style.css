@@ -282,7 +282,7 @@ button {
   border-radius: 999px;
   font-size: 12px;
   color: var(--text-sub);
-  transition: all 0.18s ease;
+  transition: background 0.08s ease, color 0.08s ease;
 }
 
 .atm-btn:hover {

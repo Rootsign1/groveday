@@ -20,6 +20,9 @@
       waterRim: '#b8e0dd',
       shadowColor: 'rgba(54, 78, 52, 0.24)',
       ambientTint: 'rgba(255, 224, 185, 0.12)',
+      mistRgb: '248, 235, 220',
+      mistVeilAlpha: 0.42,
+      mistCloudAlpha: 0.52,
       isNight: false,
       tagGlow: 0.35
     },
@@ -38,6 +41,9 @@
       waterRim: '#a9dfe3',
       shadowColor: 'rgba(42, 74, 43, 0.25)',
       ambientTint: 'rgba(255, 252, 232, 0.05)',
+      mistRgb: '238, 247, 240',
+      mistVeilAlpha: 0.44,
+      mistCloudAlpha: 0.56,
       isNight: false,
       tagGlow: 0.12
     },
@@ -56,6 +62,9 @@
       waterRim: '#e0b394',
       shadowColor: 'rgba(47, 41, 56, 0.32)',
       ambientTint: 'rgba(246, 152, 92, 0.16)',
+      mistRgb: '236, 206, 188',
+      mistVeilAlpha: 0.38,
+      mistCloudAlpha: 0.46,
       isNight: false,
       tagGlow: 0.78
     },
@@ -74,6 +83,10 @@
       waterRim: '#6c9cb0',
       shadowColor: 'rgba(12, 20, 30, 0.42)',
       ambientTint: 'rgba(46, 78, 122, 0.22)',
+      mistRgb: '34, 54, 76',
+      mistCloudRgb: '112, 148, 178',
+      mistVeilAlpha: 0.52,
+      mistCloudAlpha: 0.26,
       isNight: true,
       tagGlow: 1.0
     }
@@ -131,6 +144,7 @@
       this.burstParticles = [];
       this.ambientStars = this._makeStars();
       this.ambientFireflies = this._makeFireflies();
+      this._mistSpriteCache = {};
 
       // Hitboxes rebuilt each frame for crisp clicking/hovering
       this.hitTargets = [];
@@ -185,7 +199,9 @@
       if (opts.animateEntryId) {
         this.triggerPlantAnimation(opts.animateEntryId);
       }
-      if (opts.fitView) {
+      if (opts.fitExplored) {
+        this.fitToExplored(true);
+      } else if (opts.fitView) {
         this.fitToForest(true);
       }
     }
@@ -283,9 +299,9 @@
       }
     }
 
-    fitToForest(instant) {
+    _getFullIslandBounds() {
       const pts = (this.layout.coastPoints || []).map((p) => worldToIso(p.wx, p.wy));
-      let minX = -260, maxX = 260, minY = -160, maxY = 160;
+      let minX = -600, maxX = 600, minY = -360, maxY = 360;
       if (pts.length) {
         minX = Infinity; maxX = -Infinity; minY = Infinity; maxY = -Infinity;
         for (const p of pts) {
@@ -294,20 +310,65 @@
           if (p.y < minY) minY = p.y;
           if (p.y > maxY) maxY = p.y;
         }
-        // Account for tree height above top edge & cliff below bottom edge
         minY -= 72;
-        maxY += 46;
+        maxY += 48;
       }
+      return { minX, maxX, minY, maxY };
+    }
 
-      const spanX = Math.max(220, maxX - minX);
-      const spanY = Math.max(180, maxY - minY);
-      const horizFill = this.width < 520 ? 0.80 : 0.86;
+    _getFullIslandZoom() {
+      const b = this._getFullIslandBounds();
+      const spanX = Math.max(260, b.maxX - b.minX);
+      const spanY = Math.max(200, b.maxY - b.minY);
+      const horizFill = this.width < 520 ? 0.80 : 0.82;
       const zx = (this.width * horizFill) / spanX;
-      const zy = (this.height * 0.74) / spanY;
-      const bestZoom = Math.max(0.28, Math.min(1.18, Math.min(zx, zy)));
+      const zy = (this.height * 0.72) / spanY;
+      return Math.max(0.22, Math.min(1.15, Math.min(zx, zy)));
+    }
 
-      this.targetCamX = (minX + maxX) / 2;
-      this.targetCamY = (minY + maxY) / 2;
+    /**
+     * Dynamic minimum zoom floor so the grand island always stays majestic and
+     * never shrinks into a tiny green dot when zooming out.
+     */
+    _getMinZoom() {
+      return Math.max(0.2, this._getFullIslandZoom() * 0.90);
+    }
+
+    _clampZoom(z) {
+      return Math.max(this._getMinZoom(), Math.min(2.35, z));
+    }
+
+    /**
+     * Default opening view: warmly frames your cleared woodland heart plus the
+     * surrounding soft ring of morning mist (auto-widens as your forest grows).
+     */
+    fitToExplored(instant) {
+      const cr = this.layout.clearedRadius || 2.8;
+      const ir = this.layout.islandRadius || 10.6;
+      const focusR = Math.min(ir, Math.max(3.85, cr + 1.35));
+      const spanX = focusR * ISO_X * 2.15;
+      const spanY = focusR * ISO_Y * 2.35 + 100;
+      const horizFill = this.width < 520 ? 0.88 : 0.86;
+      const zx = (this.width * horizFill) / spanX;
+      const zy = (this.height * 0.76) / spanY;
+      const bestZoom = this._clampZoom(Math.min(1.18, Math.min(zx, zy)));
+
+      this.targetCamX = 0;
+      this.targetCamY = -12;
+      this.targetZoom = bestZoom;
+      if (instant) {
+        this.camX = this.targetCamX;
+        this.camY = this.targetCamY;
+        this.zoom = this.targetZoom;
+      }
+    }
+
+    fitToForest(instant) {
+      const b = this._getFullIslandBounds();
+      const bestZoom = this._getFullIslandZoom();
+
+      this.targetCamX = (b.minX + b.maxX) / 2;
+      this.targetCamY = (b.minY + b.maxY) / 2;
       this.targetZoom = bestZoom;
       if (instant) {
         this.camX = this.targetCamX;
@@ -317,7 +378,7 @@
     }
 
     zoomBy(factor) {
-      this.targetZoom = Math.max(0.28, Math.min(2.4, this.targetZoom * factor));
+      this.targetZoom = this._clampZoom(this.targetZoom * factor);
     }
 
     resize() {
@@ -358,7 +419,7 @@
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           if (this.lastPinchDist > 0) {
             const scale = dist / this.lastPinchDist;
-            this.targetZoom = Math.max(0.28, Math.min(2.4, this.targetZoom * scale));
+            this.targetZoom = this._clampZoom(this.targetZoom * scale);
             this.zoom = this.targetZoom;
           }
           this.lastPinchDist = dist;
@@ -429,7 +490,7 @@
         const my = e.clientY - rect.top - this.height / 2;
 
         const oldZoom = this.targetZoom;
-        const nextZoom = Math.max(0.28, Math.min(2.4, oldZoom * factor));
+        const nextZoom = this._clampZoom(oldZoom * factor);
         const ratio = 1 - oldZoom / nextZoom;
         this.targetCamX += (mx / oldZoom) * ratio * 0.55;
         this.targetCamY += (my / oldZoom) * ratio * 0.55;
@@ -525,11 +586,12 @@
       // 2. Floating 2.5D isometric island base
       this._drawIslandPlatform(ctx, atm);
 
-      // 3. Stepping stone footpath & ponds (ground level)
+      // 3. Brook, ponds & stepping stones (ground level)
+      this._drawBrook(ctx, t, atm);
       this._drawPonds(ctx, t, atm, viewMinX, viewMaxX, viewMinY, viewMaxY);
       this._drawSteppingStones(ctx, atm, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
-      // 4. Collect visible depth-sorted drawables (lantern + decor + trees)
+      // 4. Collect visible depth-sorted drawables (lantern + bridge + easterEggs + decor + trees)
       const drawables = [];
 
       if (this.layout.lanternPos) {
@@ -537,6 +599,21 @@
         const lIso = worldToIso(lp.wx, lp.wy);
         if (lIso.x >= viewMinX && lIso.x <= viewMaxX && lIso.y >= viewMinY && lIso.y <= viewMaxY) {
           drawables.push({ type: 'lantern', depth: lp.wx + lp.wy, iso: lIso, data: lp });
+        }
+      }
+
+      if (this.layout.bridge) {
+        const br = this.layout.bridge;
+        const bIso = worldToIso(br.wx, br.wy);
+        if (bIso.x >= viewMinX && bIso.x <= viewMaxX && bIso.y >= viewMinY && bIso.y <= viewMaxY) {
+          drawables.push({ type: 'bridge', depth: br.wx + br.wy, iso: bIso, data: br });
+        }
+      }
+
+      for (const eg of (this.layout.easterEggs || [])) {
+        const eIso = worldToIso(eg.wx, eg.wy);
+        if (eIso.x >= viewMinX && eIso.x <= viewMaxX && eIso.y >= viewMinY && eIso.y <= viewMaxY) {
+          drawables.push({ type: 'egg', depth: eg.wx + eg.wy, iso: eIso, data: eg });
         }
       }
 
@@ -556,13 +633,21 @@
 
       drawables.sort((a, b) => a.depth - b.depth);
 
-      // 5. Render sorted decor, lantern & trees
+      // 5. Render sorted decor, landmarks, easter eggs & trees
       const strollCallouts = [];
 
       for (let i = 0; i < drawables.length; i++) {
         const item = drawables[i];
         if (item.type === 'lantern') {
           this._drawCentralSanctuary(ctx, item.iso.x, item.iso.y, item.data.showRing, t, atm);
+        } else if (item.type === 'bridge') {
+          this._drawWoodenBridge(ctx, item.iso.x, item.iso.y, atm);
+        } else if (item.type === 'egg') {
+          if (item.data.kind === 'deer') {
+            this._drawDeer(ctx, item.iso.x, item.iso.y, item.data, t, atm);
+          } else if (item.data.kind === 'pavilion') {
+            this._drawPavilion(ctx, item.iso.x, item.iso.y, t, atm);
+          }
         } else if (item.type === 'decor') {
           this._drawDecor(ctx, item.iso.x, item.iso.y, item.data, t, atm);
         } else {
@@ -625,7 +710,13 @@
         }
       }
 
-      // 6. Burst planting particles
+      // 6. Soft drifting morning mist veiling unexplored outer meadow rings
+      this._drawExplorerMist(ctx, t, atm, viewMinX, viewMaxX, viewMinY, viewMaxY);
+
+      // 7. Gentle soaring forest birds gliding high above the grand island
+      this._drawSoaringBirds(ctx, t, atm);
+
+      // 8. Burst planting particles
       for (const p of this.burstParticles) {
         const fade = 1 - p.life / p.maxLife;
         ctx.save();
@@ -637,7 +728,7 @@
         ctx.restore();
       }
 
-      // 7. Ambient night/dusk fireflies floating gently over the meadow
+      // 9. Ambient night/dusk fireflies floating gently over the meadow
       if (atm.isNight || this.atmosphereKey === 'dusk') {
         this._drawAmbientFireflies(ctx, t, atm);
       }
@@ -811,6 +902,372 @@
       ctx.restore();
     }
 
+    _drawBrook(ctx, t, atm) {
+      const pts = (this.layout.brookPoints || []).map((p) => worldToIso(p.wx, p.wy));
+      if (pts.length < 2) return;
+
+      const traceCurve = () => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = (pts[i].x + pts[i + 1].x) / 2;
+          const yc = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x, last.y);
+      };
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Soft mossy bank
+      traceCurve();
+      ctx.strokeStyle = atm.rimColor;
+      ctx.lineWidth = 28;
+      ctx.stroke();
+
+      // Shallow cerulean stream
+      traceCurve();
+      ctx.strokeStyle = atm.waterMain;
+      ctx.lineWidth = 20;
+      ctx.stroke();
+
+      // Animated soft water current shimmer
+      traceCurve();
+      ctx.strokeStyle = atm.waterRim;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.52;
+      ctx.setLineDash([12, 18]);
+      ctx.lineDashOffset = -t * 14;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawWoodenBridge(ctx, x, y, atm) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft water shadow underneath
+      ctx.fillStyle = atm.shadowColor;
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 22, 11, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Arched timber deck (angled gracefully across the brook)
+      ctx.rotate(-0.32);
+      ctx.fillStyle = atm.isNight ? '#6e5645' : '#b8885a';
+      ctx.strokeStyle = atm.isNight ? '#4a382d' : '#7d5938';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-22, 2);
+      ctx.quadraticCurveTo(0, -10, 22, 2);
+      ctx.lineTo(22, 9);
+      ctx.quadraticCurveTo(0, -2, -22, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Individual warm wood plank slats
+      ctx.strokeStyle = atm.isNight ? 'rgba(40,28,22,0.45)' : 'rgba(116, 80, 48, 0.45)';
+      ctx.lineWidth = 1;
+      for (let i = -15; i <= 15; i += 6) {
+        ctx.beginPath();
+        ctx.moveTo(i, -3 + Math.abs(i) * 0.14);
+        ctx.lineTo(i, 4 + Math.abs(i) * 0.14);
+        ctx.stroke();
+      }
+
+      // Delicate wooden handrail posts & arch rail
+      ctx.strokeStyle = atm.isNight ? '#7f6654' : '#9c6e44';
+      ctx.lineWidth = 1.8;
+      [-18, 0, 18].forEach((px) => {
+        const base = -2 + Math.abs(px) * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(px, base);
+        ctx.lineTo(px, base - 9);
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.moveTo(-19, -9);
+      ctx.quadraticCurveTo(0, -18, 19, -9);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawDeer(ctx, x, y, eg, t, atm) {
+      const s = eg.scale || 1;
+      const graze = Math.max(0, Math.sin(t * 0.65 + eg.seed * 12)) * 0.6;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+
+      // Ground shadow
+      ctx.fillStyle = atm.shadowColor;
+      ctx.beginPath();
+      ctx.ellipse(2, 2, 12, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const coat = atm.isNight ? '#967658' : '#c8925e';
+      const coatLight = atm.isNight ? '#b49474' : '#e2b788';
+      const legCol = atm.isNight ? '#755a44' : '#9f6e44';
+
+      // Slender legs
+      ctx.strokeStyle = legCol;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-6, -7); ctx.lineTo(-7, 1);
+      ctx.moveTo(-2, -6); ctx.lineTo(-2, 2);
+      ctx.moveTo(4, -7); ctx.lineTo(5, 1);
+      ctx.moveTo(7, -6); ctx.lineTo(8, 2);
+      ctx.stroke();
+
+      // Gentle rounded fawn body
+      ctx.fillStyle = coat;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 10, 5.6, -0.06, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft cream back spots & tail
+      ctx.fillStyle = '#fff3de';
+      ctx.beginPath();
+      ctx.ellipse(-9.5, -11.5, 2.4, 1.8, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(-3, -12, 1.1, 0, Math.PI * 2);
+      ctx.arc(0, -11, 1.0, 0, Math.PI * 2);
+      ctx.arc(-5, -10.5, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Neck & gently bobbing head
+      ctx.save();
+      ctx.translate(7, -12);
+      ctx.rotate(graze * 0.55);
+
+      ctx.strokeStyle = coat;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(3, -8);
+      ctx.stroke();
+
+      ctx.fillStyle = coatLight;
+      ctx.beginPath();
+      ctx.ellipse(5, -9, 4.4, 3.0, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute ears
+      ctx.fillStyle = coat;
+      ctx.beginPath();
+      ctx.ellipse(2.5, -12.5, 1.4, 3.0, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate antlers for adult deer
+      if (eg.hasAntlers) {
+        ctx.strokeStyle = atm.isNight ? '#826b59' : '#7b583d';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(3.5, -11.5);
+        ctx.lineTo(4.5, -18);
+        ctx.moveTo(4.2, -15);
+        ctx.lineTo(7.2, -17);
+        ctx.moveTo(4.0, -14.5);
+        ctx.lineTo(1.5, -16.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    _drawPavilion(ctx, x, y, t, atm) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft ground shadow
+      ctx.fillStyle = atm.shadowColor;
+      ctx.beginPath();
+      ctx.ellipse(6, 5, 32, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm stone hexagonal platform
+      ctx.fillStyle = atm.isNight ? '#6e7b7c' : '#cfc7b4';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 26, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = atm.isNight ? '#818f90' : '#e3dccb';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 24, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm interior lantern glow at dusk/night
+      if (atm.tagGlow > 0.25) {
+        const pulse = 0.88 + 0.12 * Math.sin(t * 2.1);
+        const g = ctx.createRadialGradient(0, -22, 2, 0, -22, 42);
+        g.addColorStop(0, `rgba(255, 224, 140, ${(0.65 * atm.tagGlow * pulse).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(255, 210, 110, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, -22, 42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Four cedar timber columns
+      ctx.strokeStyle = atm.isNight ? '#694e3f' : '#8d5f41';
+      ctx.lineWidth = 3;
+      [[-14, 1], [14, 1], [-10, -5], [10, -5]].forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px, py - 24);
+        ctx.stroke();
+      });
+
+      // Tiny hanging lantern under pavilion eaves
+      ctx.fillStyle = atm.tagGlow > 0.25 ? '#ffe8a1' : '#f4dfb8';
+      ctx.beginPath();
+      ctx.arc(0, -22, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Graceful curved layered pavilion roof
+      ctx.fillStyle = atm.isNight ? '#3d6157' : '#58856b';
+      ctx.beginPath();
+      ctx.moveTo(0, -49);
+      ctx.quadraticCurveTo(16, -34, 30, -26);
+      ctx.quadraticCurveTo(0, -18, -30, -26);
+      ctx.quadraticCurveTo(-16, -34, 0, -49);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit left roof slope highlight
+      ctx.fillStyle = atm.isNight ? '#4d776b' : '#73a485';
+      ctx.beginPath();
+      ctx.moveTo(0, -49);
+      ctx.quadraticCurveTo(-15, -34, -29, -26);
+      ctx.quadraticCurveTo(-8, -22, 0, -23);
+      ctx.closePath();
+      ctx.fill();
+
+      // Decorative roof finial
+      ctx.fillStyle = '#d9aa56';
+      ctx.beginPath();
+      ctx.arc(0, -51, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _getMistSprite(atmKey, atm) {
+      if (this._mistSpriteCache[atmKey]) return this._mistSpriteCache[atmKey];
+      const size = 160;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const sctx = off.getContext('2d');
+      const rgb = atm.mistCloudRgb || atm.mistRgb || '240, 248, 242';
+      const maxA = atm.mistCloudAlpha || 0.5;
+      const cx = size / 2;
+      const g = sctx.createRadialGradient(cx, cx, 4, cx, cx, cx);
+      g.addColorStop(0, `rgba(${rgb}, ${maxA})`);
+      g.addColorStop(0.42, `rgba(${rgb}, ${(maxA * 0.52).toFixed(3)})`);
+      g.addColorStop(0.75, `rgba(${rgb}, ${(maxA * 0.14).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, size, size);
+      this._mistSpriteCache[atmKey] = off;
+      return off;
+    }
+
+    _drawExplorerMist(ctx, t, atm, minX, maxX, minY, maxY) {
+      const cr = this.layout.clearedRadius || 2.8;
+      const ir = this.layout.islandRadius || 10.6;
+      if (cr >= ir - 0.5) return;
+
+      const pts = (this.layout.coastPoints || []).map((p) => worldToIso(p.wx, p.wy));
+      if (!pts.length) return;
+
+      const veilRgb = atm.mistRgb || '238, 247, 240';
+      const veilA = atm.mistVeilAlpha || 0.44;
+      const sprite = this._getMistSprite(this.atmosphereKey, atm);
+
+      ctx.save();
+      // Clip mist softly inside the grand island silhouette
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const y = p.y - 4;
+        if (i === 0) ctx.moveTo(p.x, y);
+        else ctx.lineTo(p.x, y);
+      });
+      ctx.closePath();
+      ctx.clip();
+
+      // Layer 1: Seamless RGB-matched isometric radial haze (zero bright halo artifacts!)
+      ctx.save();
+      ctx.scale(1, 0.5);
+      const innerR = cr * ISO_X * 1.05;
+      const outerR = ir * ISO_X * 1.48;
+      const veil = ctx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
+      veil.addColorStop(0, `rgba(${veilRgb}, 0)`);
+      veil.addColorStop(0.24, `rgba(${veilRgb}, ${(veilA * 0.55).toFixed(3)})`);
+      veil.addColorStop(0.6, `rgba(${veilRgb}, ${veilA})`);
+      veil.addColorStop(1, `rgba(${veilRgb}, ${veilA})`);
+      ctx.fillStyle = veil;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Layer 2: Softly feathered drifting cloud-mist sprites blending seamlessly together
+      const clouds = this.layout.mistClouds || [];
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
+        const iso = worldToIso(c.wx, c.wy);
+        if (iso.x < minX - 180 || iso.x > maxX + 180 || iso.y < minY - 110 || iso.y > maxY + 110) continue;
+
+        const driftX = Math.sin(t * c.driftSpeed + c.phase) * 16;
+        const driftY = Math.cos(t * c.driftSpeed * 0.65 + c.phase) * 6;
+        const rx = c.rx * 1.65;
+        const ry = c.ry * 1.65;
+        const cx = iso.x + driftX;
+        const cy = iso.y - 10 + driftY;
+
+        ctx.globalAlpha = Math.min(1, c.alpha * 1.45);
+        ctx.drawImage(sprite, cx - rx, cy - ry, rx * 2, ry * 2);
+      }
+
+      ctx.restore();
+    }
+
+    _drawSoaringBirds(ctx, t, atm) {
+      const birdCount = this.layout.nodes.length >= 16 ? 3 : 2;
+      ctx.save();
+      ctx.strokeStyle = atm.isNight ? 'rgba(220, 236, 245, 0.5)' : 'rgba(255, 253, 245, 0.88)';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < birdCount; i++) {
+        const ang = t * (0.14 + i * 0.03) + i * 2.15;
+        const rad = 2.6 + i * 1.45;
+        const wx = Math.cos(ang) * rad;
+        const wy = Math.sin(ang) * rad;
+        const iso = worldToIso(wx, wy);
+        const bx = iso.x;
+        const by = iso.y - 125 - i * 18 + Math.sin(t * 1.2 + i) * 6;
+        const flap = Math.sin(t * 5.2 + i * 1.9) * 3.8;
+
+        ctx.beginPath();
+        ctx.moveTo(bx - 7, by + flap);
+        ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
+        ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     _drawPonds(ctx, t, atm, minX, maxX, minY, maxY) {
       for (const p of this.layout.ponds) {
         const iso = worldToIso(p.wx, p.wy);
@@ -850,13 +1307,24 @@
         ctx.ellipse(rx * 0.12, ry * 0.05, rx * (0.15 + rip * 0.45), ry * (0.15 + rip * 0.45), 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Cute lily pad
+        // Cute lily pad + pink lotus blossom
         ctx.globalAlpha = 0.92;
         ctx.fillStyle = atm.isNight ? '#3f765a' : '#5ca365';
         ctx.beginPath();
         ctx.ellipse(-rx * 0.34, ry * 0.18, 7.5, 4.4, 0.2, 0.25, Math.PI * 1.9);
         ctx.lineTo(-rx * 0.34, ry * 0.18);
         ctx.fill();
+
+        if (p.hasLotus) {
+          ctx.fillStyle = atm.isNight ? '#d89ab0' : '#f7b8cc';
+          ctx.beginPath();
+          ctx.arc(-rx * 0.34, ry * 0.12, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff3c4';
+          ctx.beginPath();
+          ctx.arc(-rx * 0.34, ry * 0.12, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.restore();
       }
@@ -1684,11 +2152,11 @@
       off.height = ph;
       const octx = off.getContext('2d');
 
-      // Fit whole forest neatly into postcard
-      const r = this.layout.islandRadius || 4.6;
-      const worldWidthIso = r * ISO_X * 2.25;
-      const worldHeightIso = r * ISO_Y * 2.75 + 120;
-      const zoom = Math.max(0.45, Math.min(1.65, Math.min((pw * 0.84) / worldWidthIso, (ph * 0.72) / worldHeightIso)));
+      // Fit whole grand island neatly into postcard
+      const b = this._getFullIslandBounds();
+      const spanX = Math.max(260, b.maxX - b.minX);
+      const spanY = Math.max(200, b.maxY - b.minY);
+      const zoom = Math.max(0.38, Math.min(1.5, Math.min((pw * 0.86) / spanX, (ph * 0.72) / spanY)));
 
       const prevStroll = this.strollMode;
       const prevMonth = this.highlightMonth;
@@ -1698,8 +2166,8 @@
       this.highlightDate = null;
 
       this.renderScene(octx, pw, ph, performance.now(), false, {
-        camX: 0,
-        camY: -18,
+        camX: (b.minX + b.maxX) / 2,
+        camY: (b.minY + b.maxY) / 2 + 12,
         zoom
       });
 

@@ -743,21 +743,6 @@
     if (tabName === 'settings') renderManageHabits();
   }
 
-  async function loadDemoForest() {
-    const samples = Grove.Models.generateSampleEntries(AppState.habits);
-    for (const e of samples) {
-      await Grove.Storage.saveEntry(e);
-    }
-    AppState.entries = await Grove.Storage.getAllEntries();
-    AppState.settings.isDemoLoaded = true;
-    await Grove.Storage.saveSettings(AppState.settings);
-    if (Grove.GistSync) Grove.GistSync.scheduleSync();
-    refreshForestAndBadges({ fitView: true });
-    renderHabitCards();
-    refreshStatsView();
-    showToast('已载入 14 天示例森林！试试点“时光漫步”浏览树梢祈愿木牌 ✨');
-  }
-
   // =============================
   // Cloud Sync (GitHub Secret Gist) UI
   // =============================
@@ -1151,10 +1136,6 @@
       e.target.value = '';
     });
 
-    // Demo loader & clear
-    document.getElementById('btnLoadDemoFromStage').addEventListener('click', loadDemoForest);
-    document.getElementById('btnLoadDemo').addEventListener('click', loadDemoForest);
-
     document.getElementById('btnClearEntries').addEventListener('click', async () => {
       if (!confirm('确定清空当前森林里的所有树木和打卡记录吗？（习惯配置会保留，建议先导出 JSON 备份）')) return;
       const nowIso = new Date().toISOString();
@@ -1167,7 +1148,7 @@
       AppState.entries = [];
       if (AppState.strollMode) toggleStrollMode(false);
       openTreeDetailCard(null);
-      refreshForestAndBadges({ fitView: true });
+      refreshForestAndBadges({ fitExplored: true });
       renderHabitCards();
       refreshStatsView();
       if (Grove.GistSync) Grove.GistSync.scheduleSync();
@@ -1248,7 +1229,7 @@
     bindGlobalUI();
     applyAtmosphereUI();
     updateSoundUI();
-    refreshForestAndBadges({ fitView: true });
+    refreshForestAndBadges({ fitExplored: true });
     renderHabitCards();
     refreshStatsView();
 

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'groveday-cache-v3';
+const CACHE_NAME = 'groveday-cache-v4';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon.svg',
+  './icons/apple-touch-icon.png',
+  './icons/icon-512.png',
   './css/style.css',
   './js/models.js',
   './js/storage.js',
